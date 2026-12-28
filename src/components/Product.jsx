@@ -42,7 +42,7 @@ const Product = ({ product }) => {
           </Link>
           <Rating value={product.ratings} precision={0.5} readOnly />
           <Typography fontSize={"1.5rem"} variant="h6" color="text.secondary">
-            $ {product.price}
+            ₹ {product.price}
           </Typography>
         </CardContent>
       </Card>
