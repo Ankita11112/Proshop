@@ -1,8 +1,5 @@
-import { Box, Button, MenuItem, Select, Stack } from "@mui/material";
+import { Box, MenuItem, Select, Stack, Typography } from "@mui/material";
 import React from "react";
-import { useState } from "react";
-import Card from "./Card";
-import UPI from "./UPI";
 
 const Payemnt = ({ handleChange, values }) => {
   return (
@@ -10,24 +7,25 @@ const Payemnt = ({ handleChange, values }) => {
       alignSelf={"center"}
       sx={{ width: "100%", margin: "4rem 0" }}
       alignItems="center"
+      spacing={2}
     >
       <Box>
-        <label>Payment Method: </label>
+        <label htmlFor="paymentType">Payment Method: </label>
         <Select
+          id="paymentType"
           value={values.paymentType}
           onChange={handleChange}
           name="paymentType"
         >
-          <MenuItem value="card">Card</MenuItem>
-          <MenuItem value="upi">UPI</MenuItem>
-          <MenuItem value="cod">COD</MenuItem>
+          <MenuItem value="razorpay">Pay online (Card, UPI, Netbanking)</MenuItem>
+          <MenuItem value="cod">Cash on Delivery</MenuItem>
         </Select>
       </Box>
-      {values.paymentType === "card" ? (
-        <Card handleChange={handleChange} values={values} />
-      ) : values.paymentType === "upi" ? (
-        <UPI />
-      ) : null}
+      <Typography variant="body2" color="text.secondary" textAlign="center">
+        {values.paymentType === "razorpay"
+          ? "You will pay securely through Razorpay after you press Place order."
+          : "Pay in cash when your order is delivered."}
+      </Typography>
     </Stack>
   );
 };
