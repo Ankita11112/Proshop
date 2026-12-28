@@ -164,7 +164,7 @@ const SingleProductScreen = () => {
             <Paper elevation={4} sx={{ padding: 2 }}>
               <List>
                 <ListItem>
-                  <Typography variant="h5">Price: $ {product.price}</Typography>
+                  <Typography variant="h5">Price: ₹ {product.price}</Typography>
                 </ListItem>
                 <Divider />
                 <ListItem>
