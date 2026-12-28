@@ -67,7 +67,7 @@ const CartSreen = () => {
                 <ListItem>
                   <Typography variant="h5">
                     Subtotal ({subQty}) items
-                    <br /> Amount: $ {Math.ceil(amount).toFixed(2)}
+                    <br /> Amount: ₹ {Math.ceil(amount).toFixed(2)}
                   </Typography>
                 </ListItem>
                 <Divider />
