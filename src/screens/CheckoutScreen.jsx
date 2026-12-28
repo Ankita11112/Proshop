@@ -21,11 +21,47 @@ import { clearCart } from "../slices/CartSlice";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 
+const API = import.meta.env.VITE_APP_URL;
+
+const loadRazorpay = () =>
+  new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve();
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = resolve;
+    script.onerror = () =>
+      reject(new Error("Could not load the payment page. Check your connection and try again."));
+    document.body.appendChild(script);
+  });
+
+// Opens Razorpay Checkout and resolves with the payment proof once the customer has paid.
+const payWithRazorpay = async (payment, customer) => {
+  await loadRazorpay();
+  return new Promise((resolve, reject) => {
+    new window.Razorpay({
+      key: payment.key,
+      order_id: payment.order_id,
+      amount: payment.amount,
+      currency: payment.currency,
+      name: "ProShop",
+      description: "Order payment",
+      prefill: {
+        name: `${customer.fname} ${customer.lname}`,
+        email: customer.email,
+        contact: String(customer.phone_no),
+      },
+      handler: resolve,
+      modal: { ondismiss: () => reject(new Error("cancelled")) },
+    }).open();
+  });
+};
+
 const CheckoutScreen = () => {
   const { userInfo } = useSelector((state) => state.user);
   const { items, amount } = useSelector((state) => state.cart);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [placing, setPlacing] = useState(false);
   const initialValues = {
     fname: "",
     lname: "",
@@ -39,15 +75,10 @@ const CheckoutScreen = () => {
     country: "",
     pincode: 0,
     paymentType: "cod",
-    card_type: "mastercard",
-    holder_name: "",
-    cardNumber: "",
-    cvc: "",
-    expiryDate: "",
   };
   const { handleChange, values, errors, handleSubmit } = useFormik({
     initialValues,
-    onSubmit: (values) => {
+    onSubmit: async (values) => {
       let {
         fname,
         lname,
@@ -71,17 +102,8 @@ const CheckoutScreen = () => {
           phone: phone_no,
           alt_phone: alt_phone_no,
         },
-        orderItems: [
-          ...items.map((item) => {
-            return {
-              name: item.name,
-              qty: item.qty,
-              price: item.price,
-              image: item.image,
-              _id: item._id,
-            };
-          }),
-        ],
+        // Prices are worked out on the server, so only ids and quantities are sent.
+        orderItems: items.map((item) => ({ _id: item._id, qty: item.qty })),
         shippingAddress: {
           house_no: parseInt(house_no),
           street: street_name,
@@ -91,18 +113,26 @@ const CheckoutScreen = () => {
           pincode,
         },
         paymentMethod: paymentType,
-        shippingPrice: amount > 1000 ? 100 : 10,
-        totalPrice: amount + amount > 1000 ? amount + 100 : amount + 10,
-        isPaid: paymentType === "cod" ? false : true,
       };
-      axios
-        .post(`${import.meta.env.VITE_APP_URL}/api/orders`, data)
-        .then((res) => {
-          Swal.fire("Your Order is Placed!!", "success");
-          dispatch(clearCart(userInfo._id));
-          navigate("/");
-        })
-        .catch((err) => console.log("err:", err));
+      setPlacing(true);
+      try {
+        const { data: order } = await axios.post(`${API}/api/orders`, data);
+        if (order.razorpay) {
+          const proof = await payWithRazorpay(order.razorpay, values);
+          await axios.post(`${API}/api/orders/${order._id}/pay`, proof);
+        }
+        dispatch(clearCart(userInfo._id));
+        await Swal.fire("Order placed", "Thank you for shopping with ProShop.", "success");
+        navigate("/");
+      } catch (err) {
+        const message =
+          err.message === "cancelled"
+            ? "Payment was not completed, so the order was not confirmed. Your cart is unchanged."
+            : err.response?.data?.message || err.message || "Something went wrong.";
+        Swal.fire("Order not placed", message, "error");
+      } finally {
+        setPlacing(false);
+      }
     },
   });
   const [steps, setSteps] = useState([
@@ -240,8 +270,9 @@ const CheckoutScreen = () => {
                   variant="contained"
                   type={"button"}
                   onClick={handleSubmit}
+                  disabled={placing || items.length === 0}
                 >
-                  Submit
+                  {placing ? "Please wait..." : "Place order"}
                 </Button>
               ) : (
                 <Button
